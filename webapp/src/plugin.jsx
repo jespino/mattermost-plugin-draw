@@ -12,8 +12,16 @@ export default class DrawPlugin {
 
         registry.registerRootComponent(Root);
 
+        // Same classes as Mattermost's own "Your computer" item (fa fa-laptop), and
+        // the same width, so the icons and labels line up in the attachment menu.
+        const icon = (
+            <i
+                className='fa fa-paint-brush'
+                style={{width: '1.0715em', textAlign: 'center'}}
+            />
+        );
         registry.registerFileUploadMethod(
-            <i className='icon fa fa-paint-brush'/>,
+            icon,
             () => store.dispatch(fileUploadMethodAction()),
             'Draw',
         );

@@ -14,7 +14,7 @@
 .modal {
     display: flex;
     width: min(914px, calc(100vw - 32px));
-    height: min(812px, calc(100vh - 32px));
+    height: min(852px, calc(100vh - 32px));
     flex-direction: column;
     border: 1px solid rgba(var(--center-channel-color-rgb), 0.16);
     background: rgb(var(--center-channel-bg-rgb));
@@ -76,18 +76,36 @@
 .svgIcon {
     width: 18px;
     height: 18px;
-    fill: currentColor;
+}
+
+/* Selected tool, styled like Mattermost's active icon buttons. */
+.toolButton.active,
+.toolButton.active:hover {
+    background: rgba(var(--button-bg-rgb), 0.08);
+    color: rgb(var(--button-bg-rgb));
 }
 
 .toolbar {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
+    flex-direction: column;
     padding: 4px 8px;
     margin: 0 32px;
     background: rgba(var(--center-channel-color-rgb), 0.04);
     border-radius: var(--radius-m, 8px);
+    gap: 2px;
+}
+
+.toolbarRow {
+    display: flex;
+    min-height: 32px;
+    flex-wrap: wrap;
+    align-items: center;
     gap: 4px 8px;
+}
+
+.toolbarRow + .toolbarRow {
+    padding-top: 4px;
+    border-top: 1px solid rgba(var(--center-channel-color-rgb), 0.08);
 }
 
 .group {
@@ -125,6 +143,11 @@
 .preview {
     border-radius: 50%;
     box-shadow: 0 0 0 1px rgba(var(--center-channel-color-rgb), 0.16);
+}
+
+.textPreview {
+    font-weight: 600;
+    line-height: 1;
 }
 
 .range {

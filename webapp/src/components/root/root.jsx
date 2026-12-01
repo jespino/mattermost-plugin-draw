@@ -3,7 +3,9 @@ import PropTypes from 'prop-types';
 import Modal from 'react-modal';
 
 import ColorPicker, {PALETTE} from '../color_picker';
+import Icon from '../icons';
 import Paint from '../paint';
+import {FILLABLE_TOOLS, TOOLS, displayStrokeWidth, modifiersFromEvent, textSize} from '../tools';
 
 import styles from './root.css';
 
@@ -25,12 +27,28 @@ const MAX_BRUSH = 50;
 const DEFAULT_BRUSH = 4;
 const PREVIEW_MAX = 24;
 
-// Material Design undo/redo glyphs; Compass icons doesn't ship these.
-const UNDO_PATH = 'M12.5,8C9.85,8 7.45,9 5.6,10.6L2,7V16H11L7.38,12.38C8.77,11.22 10.54,10.5 12.5,10.5C16.04,10.5 19.05,12.81 20.1,16L22.47,15.22C21.08,11.03 17.15,8 12.5,8Z';
-const REDO_PATH = 'M18.4,10.6C16.55,9 14.15,8 11.5,8C6.85,8 2.92,11.03 1.54,15.22L3.9,16C4.95,12.81 7.95,10.5 11.5,10.5C13.45,10.5 15.23,11.22 16.62,12.38L13,16H22V7L18.4,10.6Z';
-
 const isMac = typeof navigator !== 'undefined' && (/Mac|iPhone|iPad/).test(navigator.platform || navigator.userAgent);
 const MOD_KEY = isMac ? '⌘' : 'Ctrl+';
+const ALT_KEY = isMac ? 'Option' : 'Alt';
+
+const SHAPE_HINT = `hold Shift for a %s, ${ALT_KEY} or Ctrl to draw from the center`;
+const LINE_HINT = 'hold Shift to snap to 45°';
+
+const TOOL_BUTTONS = [
+    {tool: TOOLS.PEN, label: 'Pen', key: 'P'},
+    {tool: TOOLS.HIGHLIGHTER, label: 'Highlighter', key: 'H'},
+    {tool: TOOLS.LINE, label: 'Line', key: 'L', hint: LINE_HINT},
+    {tool: TOOLS.ARROW, label: 'Arrow', key: 'A', hint: LINE_HINT},
+    {tool: TOOLS.RECTANGLE, label: 'Rectangle', key: 'R', hint: SHAPE_HINT.replace('%s', 'square')},
+    {tool: TOOLS.ELLIPSE, label: 'Ellipse', key: 'O', hint: SHAPE_HINT.replace('%s', 'circle')},
+    {tool: TOOLS.TEXT, label: 'Text', key: 'T', hint: 'click to type, Enter to place'},
+    {tool: TOOLS.ERASER, label: 'Eraser', key: 'E'},
+];
+
+const TOOL_SHORTCUTS = {b: TOOLS.PEN};
+for (const button of TOOL_BUTTONS) {
+    TOOL_SHORTCUTS[button.key.toLowerCase()] = button.tool;
+}
 
 Modal.setAppElement('#root');
 
@@ -45,28 +63,28 @@ function generateId() {
     });
 }
 
-function SvgIcon({path}) {
-    return (
-        <svg
-            className={styles.svgIcon}
-            viewBox='0 0 24 24'
-            aria-hidden={true}
-        >
-            <path d={path}/>
-        </svg>
-    );
+// Keyboard shortcuts are ignored while typing (e.g. in the text tool).
+function isTypingTarget(target) {
+    if (!target || !target.tagName) {
+        return false;
+    }
+    if (target.tagName === 'TEXTAREA' || target.isContentEditable) {
+        return true;
+    }
+    return target.tagName === 'INPUT' && !['range', 'color', 'button', 'checkbox', 'radio', 'file'].includes(target.type);
 }
 
-SvgIcon.propTypes = {
-    path: PropTypes.string.isRequired,
-};
-
-function ToolButton({label, onClick, disabled, children}) {
+function ToolButton({label, onClick, disabled, active, children}) {
+    let className = `btn btn-icon btn-sm ${styles.toolButton}`;
+    if (active) {
+        className += ` ${styles.active}`;
+    }
     return (
         <button
             type='button'
-            className={`btn btn-icon btn-sm ${styles.toolButton}`}
+            className={className}
             aria-label={label}
+            aria-pressed={typeof active === 'boolean' ? active : null}
             title={label}
             disabled={disabled}
             onClick={onClick}
@@ -80,12 +98,19 @@ ToolButton.propTypes = {
     label: PropTypes.string.isRequired,
     onClick: PropTypes.func.isRequired,
     disabled: PropTypes.bool,
+    active: PropTypes.bool,
     children: PropTypes.node.isRequired,
 };
 
-const initialState = () => ({
+// Tool and style settings are kept between drawings; the drawing itself is not.
+const initialStyle = () => ({
+    tool: TOOLS.PEN,
     color: PALETTE[0].value,
     lineWidth: DEFAULT_BRUSH,
+    fill: false,
+});
+
+const initialDrawing = () => ({
 
     // {width, height, displayWidth, displayHeight}; see Paint.
     canvasSize: null,
@@ -111,16 +136,16 @@ export default class Root extends React.Component {
     paintRef = React.createRef();
     canvasAreaRef = React.createRef();
     inputFileRef = React.createRef();
-    state = initialState();
+    state = {...initialStyle(), ...initialDrawing()};
 
-    // Shortcuts are handled at the document level so they work wherever focus is
-    // inside the modal (or when it has fallen back to the body).
+    // Listeners are registered on window in the capture phase, so they run
+    // before Mattermost's own handlers: Esc can cancel a shape instead of
+    // closing the modal, and a pasted image goes to the canvas instead of the
+    // message draft.
     componentDidUpdate(prevProps) {
         if (this.props.visible && !prevProps.visible) {
-            document.addEventListener('keydown', this.handleKeyDown);
-
-            // Capture phase on window runs before Mattermost's own paste handling,
-            // so a pasted image goes to the canvas instead of the message draft.
+            window.addEventListener('keydown', this.handleKeyDown, true);
+            window.addEventListener('keyup', this.handleKeyUp, true);
             window.addEventListener('paste', this.handlePaste, true);
         } else if (!this.props.visible && prevProps.visible) {
             this.removeListeners();
@@ -132,7 +157,8 @@ export default class Root extends React.Component {
     }
 
     removeListeners() {
-        document.removeEventListener('keydown', this.handleKeyDown);
+        window.removeEventListener('keydown', this.handleKeyDown, true);
+        window.removeEventListener('keyup', this.handleKeyUp, true);
         window.removeEventListener('paste', this.handlePaste, true);
     }
 
@@ -171,6 +197,14 @@ export default class Root extends React.Component {
         };
     }
 
+    setTool = (tool) => {
+        this.setState({tool});
+    };
+
+    toggleFill = () => {
+        this.setState((state) => ({fill: !state.fill}));
+    };
+
     setColor = (color) => {
         this.setState({color});
     };
@@ -178,6 +212,10 @@ export default class Root extends React.Component {
     setLineWidth = (e) => {
         this.setState({lineWidth: Number(e.target.value)});
     };
+
+    changeLineWidth(delta) {
+        this.setState((state) => ({lineWidth: Math.min(MAX_BRUSH, Math.max(MIN_BRUSH, state.lineWidth + delta))}));
+    }
 
     pushHistory(blank) {
         const snapshot = blank ? null : this.paintRef.current.getSnapshot();
@@ -235,16 +273,76 @@ export default class Root extends React.Component {
     };
 
     handleKeyDown = (e) => {
-        if (!(e.ctrlKey || e.metaKey) || e.altKey || this.state.sending) {
+        const paint = this.paintRef.current;
+
+        // Esc cancels a shape being dragged rather than closing the modal.
+        if (e.key === 'Escape' && paint?.cancelGesture()) {
+            e.preventDefault();
+            e.stopPropagation();
             return;
         }
+        if (['Shift', 'Alt', 'Control'].includes(e.key)) {
+            paint?.setModifiers(modifiersFromEvent(e));
+            return;
+        }
+        if (isTypingTarget(e.target)) {
+            return;
+        }
+
+        if (this.handleShortcut(e)) {
+            e.preventDefault();
+            e.stopPropagation();
+            return;
+        }
+
+        // Mattermost moves focus to the message box behind the modal when a
+        // character is typed. Keep plain keystrokes inside the modal instead.
+        if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            e.stopPropagation();
+        }
+    };
+
+    // Runs the shortcut for a key press, returning whether there was one.
+    handleShortcut(e) {
+        if (this.state.sending) {
+            return false;
+        }
         const key = e.key.toLowerCase();
-        if (key === 'z' && !e.shiftKey) {
-            e.preventDefault();
-            this.undo();
-        } else if ((key === 'z' && e.shiftKey) || key === 'y') {
-            e.preventDefault();
-            this.redo();
+        if (e.ctrlKey || e.metaKey) {
+            if (e.altKey) {
+                return false;
+            }
+            if (key === 'z' && !e.shiftKey) {
+                this.undo();
+                return true;
+            }
+            if ((key === 'z' && e.shiftKey) || key === 'y') {
+                this.redo();
+                return true;
+            }
+            return false;
+        }
+        if (e.altKey) {
+            return false;
+        }
+        if (TOOL_SHORTCUTS[key]) {
+            this.setTool(TOOL_SHORTCUTS[key]);
+            return true;
+        }
+        if (key === 'f') {
+            this.toggleFill();
+            return true;
+        }
+        if (key === '[' || key === ']') {
+            this.changeLineWidth(key === '[' ? -1 : 1);
+            return true;
+        }
+        return false;
+    }
+
+    handleKeyUp = (e) => {
+        if (['Shift', 'Alt', 'Control'].includes(e.key)) {
+            this.paintRef.current?.setModifiers(modifiersFromEvent(e));
         }
     };
 
@@ -316,13 +414,40 @@ export default class Root extends React.Component {
     };
 
     close = () => {
-        this.setState(initialState());
+        this.setState(initialDrawing());
         this.props.close();
     };
 
+    renderSizePreview() {
+        const {tool, color, lineWidth} = this.state;
+        if (tool === TOOLS.TEXT) {
+            return (
+                <span
+                    className={styles.textPreview}
+                    style={{color, fontSize: Math.min(textSize(lineWidth), PREVIEW_MAX)}}
+                >
+                    {'A'}
+                </span>
+            );
+        }
+        const size = Math.min(displayStrokeWidth(tool, lineWidth), PREVIEW_MAX);
+        return (
+            <span
+                className={styles.preview}
+                style={{
+                    width: size,
+                    height: size,
+                    backgroundColor: tool === TOOLS.ERASER ? 'transparent' : color,
+                    opacity: tool === TOOLS.HIGHLIGHTER ? 0.5 : 1,
+                }}
+            />
+        );
+    }
+
     renderToolbar() {
-        const {color, lineWidth, sending} = this.state;
-        const previewSize = Math.min(lineWidth, PREVIEW_MAX);
+        const {tool, color, lineWidth, fill, sending} = this.state;
+        const isText = tool === TOOLS.TEXT;
+        const effectiveSize = isText ? textSize(lineWidth) : displayStrokeWidth(tool, lineWidth);
 
         return (
             <div
@@ -330,74 +455,113 @@ export default class Root extends React.Component {
                 role='toolbar'
                 aria-label='Drawing tools'
             >
-                <div className={styles.group}>
-                    <ToolButton
-                        label={`Undo (${MOD_KEY}Z)`}
-                        onClick={this.undo}
-                        disabled={!this.canUndo() || sending}
+                <div className={styles.toolbarRow}>
+                    <div
+                        className={styles.group}
+                        role='group'
+                        aria-label='Tools'
                     >
-                        <SvgIcon path={UNDO_PATH}/>
-                    </ToolButton>
+                        {TOOL_BUTTONS.map((button) => (
+                            <ToolButton
+                                key={button.tool}
+                                label={`${button.label} (${button.key})${button.hint ? ` — ${button.hint}` : ''}`}
+                                onClick={() => this.setTool(button.tool)}
+                                active={tool === button.tool}
+                                disabled={sending}
+                            >
+                                <Icon
+                                    name={button.tool}
+                                    className={styles.svgIcon}
+                                />
+                            </ToolButton>
+                        ))}
+                    </div>
+                    <span className={styles.divider}/>
                     <ToolButton
-                        label={`Redo (${MOD_KEY}Shift+Z)`}
-                        onClick={this.redo}
-                        disabled={!this.canRedo() || sending}
+                        label='Fill shapes (F)'
+                        onClick={this.toggleFill}
+                        active={fill}
+                        disabled={!FILLABLE_TOOLS.has(tool) || sending}
                     >
-                        <SvgIcon path={REDO_PATH}/>
-                    </ToolButton>
-                </div>
-                <span className={styles.divider}/>
-                <ColorPicker
-                    selected={color}
-                    onChange={this.setColor}
-                />
-                <span className={styles.divider}/>
-                <label
-                    className={styles.brushSize}
-                    title='Brush size'
-                >
-                    <span className={styles.previewBox}>
-                        <span
-                            className={styles.preview}
-                            style={{width: previewSize, height: previewSize, backgroundColor: color}}
+                        <Icon
+                            name={fill ? 'fillOn' : 'fillOff'}
+                            className={styles.svgIcon}
                         />
-                    </span>
-                    <input
-                        type='range'
-                        className={styles.range}
-                        min={MIN_BRUSH}
-                        max={MAX_BRUSH}
-                        value={lineWidth}
-                        onChange={this.setLineWidth}
-                        aria-label='Brush size'
-                    />
-                    <span className={styles.sizeValue}>{`${lineWidth}px`}</span>
-                </label>
-                <span className={styles.spacer}/>
-                <div className={styles.group}>
-                    <input
-                        type='file'
-                        accept='image/*'
-                        hidden={true}
-                        style={{display: 'none'}}
-                        onChange={this.handleImage}
-                        ref={this.inputFileRef}
-                        tabIndex={-1}
-                    />
-                    <ToolButton
-                        label={`Add image (or paste with ${MOD_KEY}V)`}
-                        onClick={() => this.inputFileRef.current.click()}
-                        disabled={sending}
-                    >
-                        <i className='icon icon-image-outline'/>
                     </ToolButton>
-                    <ToolButton
-                        label='Clear canvas'
-                        onClick={this.clear}
-                        disabled={this.isBlank() || sending}
+                    <span className={styles.spacer}/>
+                    <div className={styles.group}>
+                        <ToolButton
+                            label={`Undo (${MOD_KEY}Z)`}
+                            onClick={this.undo}
+                            disabled={!this.canUndo() || sending}
+                        >
+                            <Icon
+                                name='undo'
+                                className={styles.svgIcon}
+                            />
+                        </ToolButton>
+                        <ToolButton
+                            label={`Redo (${MOD_KEY}Shift+Z)`}
+                            onClick={this.redo}
+                            disabled={!this.canRedo() || sending}
+                        >
+                            <Icon
+                                name='redo'
+                                className={styles.svgIcon}
+                            />
+                        </ToolButton>
+                    </div>
+                    <span className={styles.divider}/>
+                    <div className={styles.group}>
+                        <input
+                            type='file'
+                            accept='image/*'
+                            hidden={true}
+                            style={{display: 'none'}}
+                            onChange={this.handleImage}
+                            ref={this.inputFileRef}
+                            tabIndex={-1}
+                        />
+                        <ToolButton
+                            label={`Add image (or paste with ${MOD_KEY}V)`}
+                            onClick={() => this.inputFileRef.current.click()}
+                            disabled={sending}
+                        >
+                            <i className='icon icon-image-outline'/>
+                        </ToolButton>
+                        <ToolButton
+                            label='Clear canvas'
+                            onClick={this.clear}
+                            disabled={this.isBlank() || sending}
+                        >
+                            <i className='icon icon-trash-can-outline'/>
+                        </ToolButton>
+                    </div>
+                </div>
+                <div className={styles.toolbarRow}>
+                    <ColorPicker
+                        selected={color}
+                        onChange={this.setColor}
+                    />
+                    <span className={styles.divider}/>
+                    <label
+                        className={styles.brushSize}
+                        title={isText ? 'Text size ([ and ])' : 'Size ([ and ])'}
                     >
-                        <i className='icon icon-trash-can-outline'/>
-                    </ToolButton>
+                        <span className={styles.previewBox}>
+                            {this.renderSizePreview()}
+                        </span>
+                        <input
+                            type='range'
+                            className={styles.range}
+                            min={MIN_BRUSH}
+                            max={MAX_BRUSH}
+                            value={lineWidth}
+                            onChange={this.setLineWidth}
+                            aria-label={isText ? 'Text size' : 'Size'}
+                        />
+                        <span className={styles.sizeValue}>{`${effectiveSize}px`}</span>
+                    </label>
                 </div>
             </div>
         );
@@ -405,7 +569,7 @@ export default class Root extends React.Component {
 
     render() {
         const {visible} = this.props;
-        const {canvasSize, color, lineWidth, sending, error} = this.state;
+        const {canvasSize, tool, color, lineWidth, fill, sending, error} = this.state;
 
         return (
             <Modal
@@ -442,8 +606,10 @@ export default class Root extends React.Component {
                                 height={canvasSize.height}
                                 displayWidth={canvasSize.displayWidth}
                                 displayHeight={canvasSize.displayHeight}
+                                tool={tool}
                                 color={color}
                                 lineWidth={lineWidth}
+                                fill={fill}
                                 onDraw={this.handleDraw}
                             />
                         )}
