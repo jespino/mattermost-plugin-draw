@@ -142,6 +142,7 @@
 }
 
 .canvasArea {
+    position: relative;
     display: flex;
     min-height: 0;
     flex: 1;
@@ -149,6 +150,26 @@
     justify-content: center;
     margin: 16px 32px 0;
     overflow: auto;
+}
+
+/* Sits on the always-white canvas, so it uses fixed colors rather than the theme. */
+.hint {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    display: flex;
+    max-width: 80%;
+    align-items: center;
+    color: rgba(63, 67, 80, 0.56);
+    font-size: 14px;
+    gap: 8px;
+    pointer-events: none;
+    text-align: center;
+    transform: translate(-50%, -50%);
+}
+
+.hint i {
+    font-size: 20px;
 }
 
 .footer {

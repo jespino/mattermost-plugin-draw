@@ -12,6 +12,14 @@ const MAX_CANVAS_HEIGHT = 600;
 const MIN_CANVAS_SIZE = 120;
 const CANVAS_BORDER = 2;
 const HISTORY_LIMIT = 20;
+
+// Snapshots of large pasted images are big (4 bytes per pixel), so history is
+// also capped by memory. The newest two entries are always kept.
+const HISTORY_MAX_BYTES = 150 * 1024 * 1024;
+const BYTES_PER_PIXEL = 4;
+
+// Pasted/imported images keep their resolution up to this size on the long side.
+const MAX_IMAGE_DIMENSION = 2560;
 const MIN_BRUSH = 1;
 const MAX_BRUSH = 50;
 const DEFAULT_BRUSH = 4;
@@ -78,10 +86,12 @@ ToolButton.propTypes = {
 const initialState = () => ({
     color: PALETTE[0].value,
     lineWidth: DEFAULT_BRUSH,
+
+    // {width, height, displayWidth, displayHeight}; see Paint.
     canvasSize: null,
 
-    // Newest first. Each entry is {snapshot, blank}.
-    history: [{snapshot: null, blank: true}],
+    // Newest first. Each entry is {snapshot, blank, size}.
+    history: [{snapshot: null, blank: true, size: null}],
     historyCursor: 0,
     sending: false,
     error: null,
@@ -108,28 +118,58 @@ export default class Root extends React.Component {
     componentDidUpdate(prevProps) {
         if (this.props.visible && !prevProps.visible) {
             document.addEventListener('keydown', this.handleKeyDown);
+
+            // Capture phase on window runs before Mattermost's own paste handling,
+            // so a pasted image goes to the canvas instead of the message draft.
+            window.addEventListener('paste', this.handlePaste, true);
         } else if (!this.props.visible && prevProps.visible) {
-            document.removeEventListener('keydown', this.handleKeyDown);
+            this.removeListeners();
         }
     }
 
     componentWillUnmount() {
-        document.removeEventListener('keydown', this.handleKeyDown);
+        this.removeListeners();
     }
 
-    // Size the canvas to the space the modal actually has once it is laid out.
+    removeListeners() {
+        document.removeEventListener('keydown', this.handleKeyDown);
+        window.removeEventListener('paste', this.handlePaste, true);
+    }
+
+    // Measure the space the modal actually has once it is laid out.
     handleAfterOpen = () => {
         const area = this.canvasAreaRef.current;
         if (!area) {
             return;
         }
+        this.availableWidth = Math.max(MIN_CANVAS_SIZE, area.clientWidth - CANVAS_BORDER);
+        this.availableHeight = Math.max(MIN_CANVAS_SIZE, area.clientHeight - CANVAS_BORDER);
+        const size = this.defaultCanvasSize();
         this.setState({
-            canvasSize: {
-                width: Math.max(MIN_CANVAS_SIZE, Math.floor(Math.min(MAX_CANVAS_WIDTH, area.clientWidth - CANVAS_BORDER))),
-                height: Math.max(MIN_CANVAS_SIZE, Math.floor(Math.min(MAX_CANVAS_HEIGHT, area.clientHeight - CANVAS_BORDER))),
-            },
+            canvasSize: size,
+            history: [{snapshot: null, blank: true, size}],
         });
     };
+
+    defaultCanvasSize() {
+        const width = Math.floor(Math.min(MAX_CANVAS_WIDTH, this.availableWidth));
+        const height = Math.floor(Math.min(MAX_CANVAS_HEIGHT, this.availableHeight));
+        return {width, height, displayWidth: width, displayHeight: height};
+    }
+
+    // Full image resolution (capped), displayed scaled down to fit the modal.
+    imageCanvasSize(image) {
+        const resolutionScale = Math.min(1, MAX_IMAGE_DIMENSION / Math.max(image.width, image.height));
+        const width = Math.max(1, Math.round(image.width * resolutionScale));
+        const height = Math.max(1, Math.round(image.height * resolutionScale));
+        const displayScale = Math.min(1, this.availableWidth / width, this.availableHeight / height);
+        return {
+            width,
+            height,
+            displayWidth: Math.max(1, Math.round(width * displayScale)),
+            displayHeight: Math.max(1, Math.round(height * displayScale)),
+        };
+    }
 
     setColor = (color) => {
         this.setState({color});
@@ -141,29 +181,45 @@ export default class Root extends React.Component {
 
     pushHistory(blank) {
         const snapshot = blank ? null : this.paintRef.current.getSnapshot();
-        this.setState((state) => ({
-            history: [{snapshot, blank}, ...state.history.slice(state.historyCursor)].slice(0, HISTORY_LIMIT),
-            historyCursor: 0,
-            error: null,
-        }));
+        this.setState((state) => {
+            const entries = [{snapshot, blank, size: state.canvasSize}, ...state.history.slice(state.historyCursor)];
+            const history = [];
+            let bytes = 0;
+            for (const entry of entries) {
+                if (entry.snapshot) {
+                    bytes += entry.snapshot.width * entry.snapshot.height * BYTES_PER_PIXEL;
+                }
+                if (history.length >= 2 && (history.length >= HISTORY_LIMIT || bytes > HISTORY_MAX_BYTES)) {
+                    break;
+                }
+                history.push(entry);
+            }
+            return {history, historyCursor: 0, error: null};
+        });
     }
 
     handleDraw = () => {
         this.pushHistory(false);
     };
 
+    // Start over on a fresh canvas of the default size.
     clear = () => {
-        this.paintRef.current.restore(null);
-        this.pushHistory(true);
+        this.setState({canvasSize: this.defaultCanvasSize()}, () => {
+            this.paintRef.current.restore(null);
+            this.pushHistory(true);
+        });
     };
 
     canUndo = () => this.state.history.length > this.state.historyCursor + 1;
 
     canRedo = () => this.state.historyCursor > 0;
 
+    // Entries can have different canvas sizes, so resize first and restore after rendering.
     moveInHistory(cursor) {
-        this.paintRef.current.restore(this.state.history[cursor].snapshot);
-        this.setState({historyCursor: cursor});
+        const entry = this.state.history[cursor];
+        this.setState({historyCursor: cursor, canvasSize: entry.size}, () => {
+            this.paintRef.current.restore(entry.snapshot);
+        });
     }
 
     undo = () => {
@@ -195,17 +251,49 @@ export default class Root extends React.Component {
     handleImage = (e) => {
         const file = e.target.files[0];
         e.target.value = '';
-        if (!file) {
+        if (file) {
+            this.loadImageFile(file);
+        }
+    };
+
+    handlePaste = (e) => {
+        if (this.state.sending || !this.paintRef.current || !e.clipboardData) {
             return;
         }
-        const reader = new FileReader();
-        reader.onload = (event) => {
-            const img = new Image();
-            img.onload = () => this.paintRef.current.drawImage(img);
-            img.src = event.target.result;
-        };
-        reader.readAsDataURL(file);
+        const item = Array.from(e.clipboardData.items).find((i) => i.kind === 'file' && i.type.startsWith('image/'));
+        if (!item) {
+            return;
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        this.loadImageFile(item.getAsFile());
     };
+
+    loadImageFile(file) {
+        const url = URL.createObjectURL(file);
+        const image = new Image();
+        image.onload = () => {
+            URL.revokeObjectURL(url);
+            this.insertImage(image);
+        };
+        image.onerror = () => {
+            URL.revokeObjectURL(url);
+            this.setState({error: 'That image could not be loaded.'});
+        };
+        image.src = url;
+    }
+
+    // On an empty canvas the image becomes the background at its own size, ready
+    // to annotate. Otherwise it is placed, fitted, on top of the current drawing.
+    insertImage(image) {
+        if (!this.isBlank()) {
+            this.paintRef.current.drawImage(image);
+            return;
+        }
+        this.setState({canvasSize: this.imageCanvasSize(image)}, () => {
+            this.paintRef.current.drawImage(image);
+        });
+    }
 
     isBlank = () => this.state.history[this.state.historyCursor].blank;
 
@@ -297,7 +385,7 @@ export default class Root extends React.Component {
                         tabIndex={-1}
                     />
                     <ToolButton
-                        label='Add image'
+                        label={`Add image (or paste with ${MOD_KEY}V)`}
                         onClick={() => this.inputFileRef.current.click()}
                         disabled={sending}
                     >
@@ -352,10 +440,21 @@ export default class Root extends React.Component {
                                 ref={this.paintRef}
                                 width={canvasSize.width}
                                 height={canvasSize.height}
+                                displayWidth={canvasSize.displayWidth}
+                                displayHeight={canvasSize.displayHeight}
                                 color={color}
                                 lineWidth={lineWidth}
                                 onDraw={this.handleDraw}
                             />
+                        )}
+                        {canvasSize && this.isBlank() && (
+                            <div
+                                className={styles.hint}
+                                aria-hidden={true}
+                            >
+                                <i className='icon icon-image-outline'/>
+                                {`Draw here, or paste an image (${MOD_KEY}V) to annotate it`}
+                            </div>
                         )}
                     </div>
                     <footer className={styles.footer}>

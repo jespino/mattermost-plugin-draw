@@ -7,10 +7,16 @@ const PAPER_COLOR = '#ffffff';
 
 // Drawing surface. Strokes are drawn with pointer events so mouse, touch and
 // stylus input all behave the same way.
+//
+// width/height are the canvas resolution (what gets exported), while
+// displayWidth/displayHeight are its on-screen size. They differ when a large
+// image is pasted: it keeps its full resolution and is scaled down to fit.
 export default class Paint extends Component {
     static propTypes = {
         width: PropTypes.number.isRequired,
         height: PropTypes.number.isRequired,
+        displayWidth: PropTypes.number.isRequired,
+        displayHeight: PropTypes.number.isRequired,
         color: PropTypes.string.isRequired,
         lineWidth: PropTypes.number.isRequired,
 
@@ -24,7 +30,9 @@ export default class Paint extends Component {
 
     getContext() {
         const context = this.canvas.current.getContext('2d');
-        context.lineWidth = this.props.lineWidth;
+
+        // Keep the brush the same visual size however much the canvas is scaled.
+        context.lineWidth = this.props.lineWidth * (this.props.width / this.props.displayWidth);
         context.strokeStyle = this.props.color;
         context.lineJoin = 'round';
         context.lineCap = 'round';
@@ -34,9 +42,14 @@ export default class Paint extends Component {
     getPoint(e) {
         const canvas = this.canvas.current;
         const bb = canvas.getBoundingClientRect();
-        const scaleX = bb.width ? canvas.width / bb.width : 1;
-        const scaleY = bb.height ? canvas.height / bb.height : 1;
-        return [(e.clientX - bb.left) * scaleX, (e.clientY - bb.top) * scaleY];
+
+        // clientLeft/clientTop skip the border; clientWidth/Height are the drawable area.
+        const scaleX = canvas.clientWidth ? canvas.width / canvas.clientWidth : 1;
+        const scaleY = canvas.clientHeight ? canvas.height / canvas.clientHeight : 1;
+        return [
+            (e.clientX - bb.left - canvas.clientLeft) * scaleX,
+            (e.clientY - bb.top - canvas.clientTop) * scaleY,
+        ];
     }
 
     strokeTo(point) {
@@ -117,7 +130,7 @@ export default class Paint extends Component {
     }
 
     render() {
-        const {width, height} = this.props;
+        const {width, height, displayWidth, displayHeight} = this.props;
 
         return (
             <canvas
@@ -125,7 +138,7 @@ export default class Paint extends Component {
                 className={styles.canvas}
                 width={width}
                 height={height}
-                style={{width, height, backgroundColor: PAPER_COLOR}}
+                style={{width: displayWidth, height: displayHeight, backgroundColor: PAPER_COLOR}}
                 aria-label='Drawing canvas'
                 onPointerDown={this.handlePointerDown}
                 onPointerMove={this.handlePointerMove}
