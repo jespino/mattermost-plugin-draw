@@ -1,4 +1,4 @@
-var path = require('path');
+const path = require('path');
 
 module.exports = {
     entry: [
@@ -9,7 +9,7 @@ module.exports = {
             'src',
             'node_modules',
         ],
-        extensions: ['*', '.js', '.jsx'],
+        extensions: ['.js', '.jsx'],
     },
     module: {
         rules: [
@@ -19,10 +19,11 @@ module.exports = {
                 use: {
                     loader: 'babel-loader',
                     options: {
-                        presets: ['@babel/env', '@babel/react'],
-                        plugins: [
-                            'transform-class-properties',
-                            'babel-plugin-react-css-modules',
+                        presets: [
+                            '@babel/preset-env',
+
+                            // Classic runtime so JSX uses the React instance provided by Mattermost.
+                            ['@babel/preset-react', {runtime: 'classic'}],
                         ],
                     },
                 },
@@ -36,32 +37,24 @@ module.exports = {
                         loader: 'css-loader',
                         options: {
                             importLoaders: 1,
-                            modules: true,
+                            modules: {
+                                namedExport: false,
+                                exportLocalsConvention: 'as-is',
+                            },
                         },
-                    },
-                ],
-            },
-            {
-                test: /\.(png|eot|tiff|svg|woff2|woff|ttf|gif|mp3|jpg)$/,
-                use: [
-                    {
-                        loader: 'file-loader',
-                        options: {
-                            name: 'files/[hash].[ext]',
-                        },
-                    },
-                    {
-                        loader: 'image-webpack-loader',
-                        options: {},
                     },
                 ],
             },
         ],
     },
+
+    // Libraries provided by the Mattermost webapp at runtime.
     externals: {
         react: 'React',
+        'react-dom': 'ReactDOM',
         redux: 'Redux',
         'react-redux': 'ReactRedux',
+        'prop-types': 'PropTypes',
     },
     output: {
         path: path.join(__dirname, '/dist'),

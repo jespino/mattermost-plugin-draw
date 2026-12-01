@@ -1,2 +1,4 @@
-export const id = 'com.mattermost.draw-plugin';
-export const version = '0.0.4';
+import manifest from '../../plugin.json';
+
+export const id = manifest.id;
+export const version = manifest.version;

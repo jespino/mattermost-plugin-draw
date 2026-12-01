@@ -1,13 +1,15 @@
 import React from 'react';
 
-import {id as pluginId} from './manifest';
-
+import client from './client';
 import Root from './components/root';
 import {fileUploadMethodAction} from './actions';
 import reducer from './reducer';
 
-export default class DemoPlugin {
+export default class DrawPlugin {
     initialize(registry, store) {
+        // Same base URL the Mattermost webapp uses, which also covers subpath deployments.
+        client.setUrl(window.location.origin + (window.basename || ''));
+
         registry.registerRootComponent(Root);
 
         registry.registerFileUploadMethod(
@@ -17,10 +19,5 @@ export default class DemoPlugin {
         );
 
         registry.registerReducer(reducer);
-    }
-
-    uninitialize() {
-        //eslint-disable-next-line no-console
-        console.log(pluginId + '::uninitialize()');
     }
 }

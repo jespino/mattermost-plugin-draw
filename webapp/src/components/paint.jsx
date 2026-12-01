@@ -39,7 +39,7 @@ export default class ReactPaint extends Component {
         context.lineJoin = 'round';
         context.lineCap = 'round';
         return context;
-    }
+    };
 
     getBB = () => this.canvas.current.getBoundingClientRect();
 
@@ -64,15 +64,15 @@ export default class ReactPaint extends Component {
         const bb = this.getBB();
         context.moveTo(
             (e.pageX || e.touches[0].pageX) - bb.left,
-            (e.pageY || e.touches[0].pageY) - bb.top
+            (e.pageY || e.touches[0].pageY) - bb.top,
         );
-    }
+    };
 
     mouseUp = () => {
         this.setState({mouseDown: false});
         const context = this.getContext();
         context.closePath();
-    }
+    };
 
     mouseMove = (e) => {
         if (this.state.mouseDown) {
@@ -89,13 +89,13 @@ export default class ReactPaint extends Component {
                 const context = this.getContext();
                 context.lineTo(
                     ((e.pageX || e.touches[0].pageX) - bb.left),
-                    ((e.pageY || e.touches[0].pageY) - bb.top)
+                    ((e.pageY || e.touches[0].pageY) - bb.top),
                 );
 
                 context.stroke();
             }
         }
-    }
+    };
 
     restoreImageHistory(image) {
         const context = this.getContext();
@@ -117,9 +117,9 @@ export default class ReactPaint extends Component {
                 img: context.getImageData(0, 0, this.state.width, this.state.height),
                 width: this.state.width,
                 height: this.state.height,
-            }
+            },
         );
-    }
+    };
 
     render() {
         const {className} = this.props;

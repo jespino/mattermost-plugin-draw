@@ -1,7 +1,5 @@
 import {connect} from 'react-redux';
 import {bindActionCreators} from 'redux';
-import {getCurrentChannelId} from 'mattermost-redux/selectors/entities/channels';
-import {getCurrentUserId} from 'mattermost-redux/selectors/entities/users';
 
 import {closeRootModal, uploadFile, createPost} from 'actions';
 import {isRootModalVisible} from 'selectors';
@@ -10,9 +8,9 @@ import Root from './root';
 
 const mapStateToProps = (state) => ({
     visible: isRootModalVisible(state),
-    channelId: getCurrentChannelId(state),
+    channelId: state.entities.channels.currentChannelId,
     rootId: state.views.rhs.selectedPostId,
-    userId: getCurrentUserId(state),
+    userId: state.entities.users.currentUserId,
 });
 
 const mapDispatchToProps = (dispatch) => bindActionCreators({

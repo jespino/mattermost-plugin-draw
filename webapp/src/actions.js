@@ -1,9 +1,4 @@
-import {getConfig} from 'mattermost-redux/selectors/entities/general';
-import request from 'superagent';
-import {FileTypes} from 'mattermost-redux/action_types';
-import {Client4} from 'mattermost-redux/client';
-
-import {id as pluginId} from './manifest';
+import client from './client';
 import {OPEN_ROOT_MODAL, CLOSE_ROOT_MODAL} from './action_types';
 
 export const openRootModal = () => (dispatch) => {
@@ -20,33 +15,15 @@ export const closeRootModal = () => (dispatch) => {
 
 export const fileUploadMethodAction = openRootModal;
 
-// TODO: Move this into mattermost-redux or mattermost-webapp.
-export const getPluginServerRoute = (state) => {
-    const config = getConfig(state);
+export function uploadFile(file, name, channelId, clientId) {
+    return () => {
+        // The server expects channel_id to be sent before the file parts.
+        const formData = new FormData();
+        formData.append('channel_id', channelId);
+        formData.append('client_ids', clientId);
+        formData.append('files', file, name);
 
-    let basePath = '/';
-    if (config && config.SiteURL) {
-        basePath = new URL(config.SiteURL).pathname;
-
-        if (basePath && basePath[basePath.length - 1] === '/') {
-            basePath = basePath.substr(0, basePath.length - 1);
-        }
-    }
-
-    return basePath + '/plugins/' + pluginId;
-};
-
-export function uploadFile(file, name, channelId, rootId, clientId) {
-    return (dispatch) => {
-        dispatch({type: FileTypes.UPLOAD_FILES_REQUEST});
-
-        return request.
-            post(Client4.getFilesRoute()).
-            set(Client4.getOptions({}).headers).
-            attach('files', file, name).
-            field('channel_id', channelId).
-            field('client_ids', clientId).
-            accept('application/json');
+        return client.uploadFile(formData);
     };
 }
 
@@ -63,6 +40,7 @@ export function createPost(post, files = []) {
             update_at: 0,
             file_ids: files.map((file) => file.id),
         };
-        Client4.createPost({...newPost, create_at: 0});
+
+        return client.createPost(newPost);
     };
 }

@@ -1,0 +1,29 @@
+.picker {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    max-width: 100%;
+}
+
+.swatch {
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    cursor: pointer;
+    transition: transform 100ms ease;
+}
+
+.swatch:hover {
+    transform: scale(1.2);
+}
+
+.swatch:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+}
+
+.selected {
+    box-shadow: inset 0 0 0 3px #fff, 0 0 0 2px currentColor;
+}

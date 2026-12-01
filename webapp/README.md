@@ -14,11 +14,11 @@ See the NPM documentation on [package-lock.json](https://docs.npmjs.com/files/pa
 
 ## [webpack.config.js](webpack.config.js)
 
-See the Webpack documentation on [configuration](https://webpack.js.org/configuration/). Notably, this configuration specifies external dependencies on React, Redux and React Redux to avoid bundling these libraries and duplicating the versions already part of the Mattermost Web App.
+See the Webpack documentation on [configuration](https://webpack.js.org/configuration/). Notably, this configuration specifies external dependencies on React, React DOM, Redux, React Redux and PropTypes to avoid bundling these libraries and duplicating the versions already part of the Mattermost Web App.
 
-## [.eslintrc.json](.eslintrc.json)
+## [eslint.config.mjs](eslint.config.mjs)
 
-This defines rules to configure [eslint](https://eslint.org/) as part of invoking the `lint` and `fix` scripts. The styles are based on the rules used by the Mattermost Webapp.
+This is the [flat config](https://eslint.org/docs/latest/use/configure/configuration-files) that defines rules for [eslint](https://eslint.org/) as part of invoking the `lint` and `fix` scripts. The styles are based on the rules used by the Mattermost Webapp.
 
 ## [node\_modules](node_modules)
 

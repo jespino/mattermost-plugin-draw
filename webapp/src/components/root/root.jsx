@@ -1,8 +1,8 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import Modal from 'react-modal';
-import {CirclePicker} from 'react-color';
 
+import ColorPicker from '../color_picker';
 import ReactPaint from '../paint';
 
 import styles from './root.css';
@@ -10,22 +10,22 @@ import styles from './root.css';
 const SMALL_SCREEN_WIDTH = 900;
 
 const customStyles = {
-  content: {
-    top: '50%',
-    left: '50%',
-    right: 'auto',
-    bottom: 'auto',
-    marginRight: '-50%',
-    transform: 'translate(-50%, -50%)',
-    position: 'absolute',
-    border: '1px solid #ccc',
-    borderRadius: '5px',
-    padding: '10px',
-    background: 'white',
-  },
-  overlay: {
-    zIndex: 1000,
-  }
+    content: {
+        top: '50%',
+        left: '50%',
+        right: 'auto',
+        bottom: 'auto',
+        marginRight: '-50%',
+        transform: 'translate(-50%, -50%)',
+        position: 'absolute',
+        border: '1px solid #ccc',
+        borderRadius: '5px',
+        padding: '10px',
+        background: 'white',
+    },
+    overlay: {
+        zIndex: 1000,
+    },
 };
 
 Modal.setAppElement('#root');
@@ -82,15 +82,15 @@ export default class Root extends React.Component {
 
     isSmall = () => {
         return window.innerWidth <= SMALL_SCREEN_WIDTH;
-    }
+    };
 
     setColor = (color) => {
         this.setState({brushColor: color});
-    }
+    };
 
     setLineWidth = (e) => {
         this.setState({lineWidth: e.target.value});
-    }
+    };
 
     handleImage = (e) => {
         const reader = new FileReader();
@@ -102,7 +102,7 @@ export default class Root extends React.Component {
             img.src = event.target.result;
         };
         reader.readAsDataURL(e.target.files[0]);
-    }
+    };
 
     generateId = () => {
         // implementation taken from http://stackoverflow.com/a/2117523
@@ -122,22 +122,22 @@ export default class Root extends React.Component {
         });
 
         return id;
-    }
+    };
 
     uploadDrawing = () => {
         const {channelId, rootId} = this.props;
         const clientId = this.generateId();
         const blob = dataURItoFile(this.state.imageData);
-        this.props.uploadFile(blob, 'drawing.png', channelId, rootId, clientId).then((data) => {
+        this.props.uploadFile(blob, 'drawing.png', channelId, clientId).then((data) => {
             this.props.createPost({
                 channel_id: channelId,
                 root_id: rootId,
                 message: '',
                 user_id: this.props.userId,
-            }, data.body.file_infos);
+            }, data.file_infos);
             this.close();
         });
-    }
+    };
 
     onDraw = (imageData, imageHistoryEntry) => {
         this.setState({
@@ -148,7 +148,7 @@ export default class Root extends React.Component {
             ],
             historyCursor: 0,
         });
-    }
+    };
 
     redo = () => {
         const {history, historyCursor} = this.state;
@@ -161,7 +161,7 @@ export default class Root extends React.Component {
                 historyCursor: historyCursor - 1,
             });
         }
-    }
+    };
 
     undo = () => {
         const {history, historyCursor} = this.state;
@@ -173,16 +173,16 @@ export default class Root extends React.Component {
                 historyCursor: historyCursor + 1,
             });
         }
-    }
+    };
 
     canUndo = () => {
         const {history, historyCursor} = this.state;
         return history.length > (historyCursor + 1);
-    }
+    };
 
     canRedo = () => {
         return this.state.historyCursor > 0;
-    }
+    };
 
     close = () => {
         let width = 850;
@@ -205,7 +205,7 @@ export default class Root extends React.Component {
             historyCursor: 0,
         });
         this.props.close();
-    }
+    };
 
     render() {
         const {visible} = this.props;
@@ -222,15 +222,12 @@ export default class Root extends React.Component {
                 <i
                     onClick={this.close}
                     className={`icon icon-close ${styles.iconClose}`}
-                    aria-label="Close Icon"
+                    aria-label='Close Icon'
                 />
                 <div>
-                    <CirclePicker
-                        styles={{default: {card: {justifyContent: 'space-between'}}}}
-                        color={this.state.brushColor}
-                        onChangeComplete={this.setColor}
-                        circleSize={20}
-                        circleSpacing={0}
+                    <ColorPicker
+                        selected={this.state.brushColor}
+                        onChange={this.setColor}
                         width={this.isSmall() ? window.innerWidth - 30 : 850}
                         colors={[
                             '#000000', '#f44336', '#e91e63', '#9c27b0',
@@ -281,7 +278,7 @@ export default class Root extends React.Component {
                     <div className={this.isSmall() ? styles.paintContainerSmall : styles.paintContainer}>
                         <ReactPaint
                             ref={this.paintRef}
-                            brushCol={this.state.brushColor.hex ? this.state.brushColor.hex : '#000000'}
+                            brushCol={this.state.brushColor}
                             lineWidth={this.state.lineWidth}
                             className='react-paint'
                             onDraw={this.onDraw}
