@@ -18,10 +18,12 @@ The Draw plugin adds a **Draw** option to the message box's attachment menu. It
 opens a canvas where you can draw freehand, or paste a screenshot and mark it up,
 and then send the result to the channel as an image.
 
-- Freehand drawing with a color palette, custom colors and adjustable brush size
+- Pen, highlighter, line, arrow, rectangle, ellipse, text and eraser tools,
+  with Shift for squares, circles and 45° lines, and Alt to draw from the center
+- Filled shapes, a color palette with custom colors, and adjustable sizes
 - Paste an image from the clipboard (or open one from your computer) and
   annotate it at full resolution
-- Undo, redo and keyboard shortcuts
+- Undo, redo and keyboard shortcuts for every tool
 - Follows your Mattermost theme, including dark themes, and works on small
   screens and touch devices
 

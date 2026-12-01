@@ -9,12 +9,16 @@ or paste a screenshot and mark it up, then send the result to the channel as an
 image. Nothing to install on your computer and no separate app: it lives in the
 message box you already use.
 
-<img src="images/annotate.png" alt="Annotating a screenshot of a login page with a circle, an arrow and a highlight" width="1280">
+<img src="images/annotate.png" alt="Annotating a screenshot of a login page with an ellipse, an arrow, a text label and a highlight" width="1280">
+
+This guide describes version 0.2.0 of the plugin.
 
 **Contents**
 
 - [Open the drawing canvas](#open-the-drawing-canvas)
-- [Draw](#draw)
+- [Drawing tools](#drawing-tools)
+- [Shapes: squares, circles and straight lines](#shapes-squares-circles-and-straight-lines)
+- [Add text](#add-text)
 - [Annotate a screenshot or image](#annotate-a-screenshot-or-image)
 - [Undo, redo and start over](#undo-redo-and-start-over)
 - [Send your drawing](#send-your-drawing)
@@ -35,32 +39,72 @@ The **Draw** window opens with an empty canvas, ready for you to draw.
 
 <img src="images/empty-canvas.png" alt="The Draw window with an empty canvas and the toolbar at the top" width="1280">
 
-## Draw
+## Drawing tools
 
-Click and drag on the canvas to draw. On a touch screen, draw with your finger or a
-stylus. A single click or tap leaves a dot.
+The toolbar at the top of the window has two rows: the tools and actions on the
+first, and the color and size for the selected tool on the second.
 
-All the drawing tools are in the toolbar at the top of the window:
+<img src="images/toolbar.png" alt="The toolbar: drawing tools, fill, undo, redo, add image and clear on the first row; color swatches, custom color and size on the second" width="848">
 
-<img src="images/toolbar.png" alt="The toolbar: undo, redo, color swatches, custom color, brush size, add image and clear" width="848">
+Pick a tool by selecting it in the toolbar, or press its key:
 
-| Tool | What it does |
+| Tool | Key | What it does |
+| --- | --- | --- |
+| **Pen** | <kbd>P</kbd> | Draw freehand. A single click or tap leaves a dot. |
+| **Highlighter** | <kbd>H</kbd> | A wide, translucent marker. Text underneath stays readable, which makes it ideal for highlighting parts of a screenshot. |
+| **Line** | <kbd>L</kbd> | Draw a straight line. |
+| **Arrow** | <kbd>A</kbd> | Draw a straight arrow, pointing to where you release. |
+| **Rectangle** | <kbd>R</kbd> | Draw a rectangle or square. |
+| **Ellipse** | <kbd>O</kbd> | Draw an ellipse or circle. |
+| **Text** | <kbd>T</kbd> | Click where you want to type. See [Add text](#add-text). |
+| **Eraser** | <kbd>E</kbd> | Erase parts of the drawing. The cursor shows the size of the eraser. |
+
+The rest of the toolbar:
+
+| Control | What it does |
 | --- | --- |
+| **Fill shapes** (<kbd>F</kbd>) | Draws rectangles and ellipses as solid shapes instead of outlines. A filled black rectangle is a quick way to hide sensitive information in a screenshot. |
 | **Undo / Redo** | Step backwards and forwards through your changes. |
-| **Color swatches** | Pick one of 12 brush colors. The selected color has a ring around it. On a blank canvas, white works as an eraser. |
-| **Custom color** (rainbow circle) | Opens your system color picker so you can choose any color. |
-| **Brush size** | Drag the slider to set the brush from 1 to 50 pixels. The dot to its left previews the size and color. |
 | **Add image** | Opens an image from your computer onto the canvas. See [Annotate a screenshot or image](#annotate-a-screenshot-or-image). |
 | **Clear canvas** | Erases everything and starts over with a blank canvas. You can undo it. |
+| **Color swatches** | Pick one of 12 colors. The selected color has a ring around it. |
+| **Custom color** (rainbow circle) | Opens your system color picker so you can choose any color. |
+| **Size** | Drag the slider, or press <kbd>[</kbd> and <kbd>]</kbd>, to set the stroke width, or the font size for text. The preview to its left shows the result. |
 
-You can switch colors and brush sizes as often as you like while you draw:
+Your tool, color and size are remembered the next time you open the Draw window.
 
-<img src="images/freehand.png" alt="A quick flow diagram drawn with boxes, arrows and a circle in different colors" width="1280">
+<img src="images/shapes.png" alt="A flow diagram drawn with rectangles, arrows, a circle, text labels and a freehand line" width="1280">
+
+## Shapes: squares, circles and straight lines
+
+Hold a key while you drag a shape to change how it's drawn:
+
+| Hold | Rectangle | Ellipse | Line and arrow |
+| --- | --- | --- | --- |
+| <kbd>Shift</kbd> | Square | Perfect circle | Snaps to horizontal, vertical or 45° |
+| <kbd>Alt</kbd> or <kbd>Ctrl</kbd> (<kbd>Option</kbd> on macOS) | Draws out from the center | Draws out from the center | — |
+
+You can combine them: hold <kbd>Shift</kbd> and <kbd>Alt</kbd> to draw a circle
+around a point. You can also press or release the keys in the middle of a drag;
+the shape updates straight away.
+
+While you drag, the shape is only a preview. Press <kbd>Esc</kbd> before releasing
+to cancel it.
+
+## Add text
+
+1. Select the **Text** tool (<kbd>T</kbd>).
+2. Click where the text should start, and type.
+3. Press <kbd>Enter</kbd> to place it, or click somewhere else on the canvas.
+   Use <kbd>Shift</kbd>+<kbd>Enter</kbd> for a new line, and <kbd>Esc</kbd> to discard the text.
+
+The text uses the selected color, and the size slider sets its font size. Once
+placed, text becomes part of the drawing: to change it, undo and type it again.
 
 ## Annotate a screenshot or image
 
 The Draw plugin is a quick way to point something out in a screenshot: circle a
-button, underline a sentence, draw an arrow.
+button, highlight a sentence, point at something with an arrow and a note.
 
 **Paste from the clipboard** (version 0.2.0 or later):
 
@@ -73,9 +117,11 @@ button, underline a sentence, draw an arrow.
 **Or open a file:** select **Add image** in the toolbar and pick an image from
 your computer.
 
-Then draw on top of it with any color and brush size.
+Then mark it up with any of the tools. In the example below, an ellipse drawn
+from the center (<kbd>Alt</kbd>) circles the button, an arrow and a text label
+explain why, and the highlighter marks the tagline.
 
-<img src="images/annotate.png" alt="A pasted screenshot annotated with a red circle and arrow around the Log in button and a yellow underline under the tagline" width="1280">
+<img src="images/annotate.png" alt="A pasted screenshot annotated with a red ellipse around the Log in button, an arrow, the label More contrast? and a yellow highlight on the tagline" width="1280">
 
 A few things to know:
 
@@ -91,7 +137,7 @@ A few things to know:
 
 ## Undo, redo and start over
 
-- **Undo** reverses your last change: a stroke, a pasted image or a clear. You can
+- **Undo** reverses your last change: a stroke, shape, text, pasted image or clear. You can
   go back up to 20 steps. For very large images, fewer steps are kept to save
   memory.
 - **Redo** brings back what you undid, as long as you haven't drawn anything new
@@ -123,9 +169,17 @@ press <kbd>Esc</kbd>. Your drawing is discarded when the window closes.
 | Action | Windows and Linux | macOS |
 | --- | --- | --- |
 | Paste an image | <kbd>Ctrl</kbd>+<kbd>V</kbd> | <kbd>⌘</kbd>+<kbd>V</kbd> |
+| Pick a tool | <kbd>P</kbd> <kbd>H</kbd> <kbd>L</kbd> <kbd>A</kbd> <kbd>R</kbd> <kbd>O</kbd> <kbd>T</kbd> <kbd>E</kbd> | Same |
+| Fill shapes on or off | <kbd>F</kbd> | <kbd>F</kbd> |
+| Smaller / larger size | <kbd>[</kbd> / <kbd>]</kbd> | <kbd>[</kbd> / <kbd>]</kbd> |
+| Square, circle, or snap a line to 45° | Hold <kbd>Shift</kbd> while dragging | Hold <kbd>Shift</kbd> while dragging |
+| Draw a shape from its center | Hold <kbd>Alt</kbd> or <kbd>Ctrl</kbd> while dragging | Hold <kbd>Option</kbd> while dragging |
+| Cancel the shape being dragged | <kbd>Esc</kbd> | <kbd>Esc</kbd> |
 | Undo | <kbd>Ctrl</kbd>+<kbd>Z</kbd> | <kbd>⌘</kbd>+<kbd>Z</kbd> |
 | Redo | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> or <kbd>Ctrl</kbd>+<kbd>Y</kbd> | <kbd>⌘</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> |
 | Close without sending | <kbd>Esc</kbd> | <kbd>Esc</kbd> |
+
+Tool shortcuts are turned off while you're typing text on the canvas.
 
 ## Dark themes and small screens
 
@@ -133,12 +187,12 @@ The Draw window follows your Mattermost theme, including dark and custom themes.
 The canvas itself always stays white, because that's how the image will look
 once it's posted.
 
-<img src="images/dark-theme.png" alt="The Draw window in a dark theme with an annotated screenshot" width="1280">
+<img src="images/dark-theme.png" alt="The Draw window in a dark theme with an ellipse and an arrow on a screenshot" width="1280">
 
 On narrow screens, such as a phone browser or a small window, the Draw window
 fills the screen and the toolbar wraps onto several rows.
 
-<img src="images/mobile.png" alt="The Draw window on a phone-sized screen with a smiley face drawn on the canvas" width="320">
+<img src="images/mobile.png" alt="The Draw window on a phone-sized screen with a smiley face drawn with the ellipse and pen tools" width="320">
 
 The plugin adds to the Mattermost web interface, so it works in web browsers and
 in the Mattermost desktop app. It isn't available in the native iOS and Android
