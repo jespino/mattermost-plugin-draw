@@ -1,7 +1,8 @@
 ---
+title: Mattermost Draw Plugin
 ---
 
-# Draw plugin user guide
+# User guide
 
 The Draw plugin adds a drawing canvas to Mattermost. Use it to sketch an idea,
 or paste a screenshot and mark it up, then send the result to the channel as an
