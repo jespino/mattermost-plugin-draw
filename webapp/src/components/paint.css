@@ -1,4 +1,9 @@
 .canvas {
-    background: white;
-    border: 1px solid #ccc;
+    display: block;
+    flex: none;
+    box-sizing: content-box;
+    border-radius: var(--radius-s, 4px);
+    border: 1px solid rgba(var(--center-channel-color-rgb), 0.16);
+    cursor: crosshair;
+    touch-action: none;
 }

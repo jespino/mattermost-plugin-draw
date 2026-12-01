@@ -1,29 +1,50 @@
 .picker {
     display: flex;
     flex-wrap: wrap;
-    justify-content: space-between;
-    max-width: 100%;
+    align-items: center;
+    gap: 4px;
 }
 
 .swatch {
+    position: relative;
     width: 20px;
     height: 20px;
+    margin: 2px;
     padding: 0;
     border: none;
     border-radius: 50%;
+    box-shadow: inset 0 0 0 1px rgba(var(--center-channel-color-rgb), 0.16);
     cursor: pointer;
-    transition: transform 100ms ease;
+    transition: transform 100ms ease, box-shadow 100ms ease;
 }
 
 .swatch:hover {
-    transform: scale(1.2);
+    transform: scale(1.15);
 }
 
-.swatch:focus-visible {
-    outline: 2px solid currentColor;
-    outline-offset: 2px;
+.swatch:focus-visible,
+.swatch:focus-within {
+    outline: none;
+    box-shadow: inset 0 0 0 1px rgba(var(--center-channel-color-rgb), 0.16), 0 0 0 2px rgb(var(--center-channel-bg-rgb)), 0 0 0 4px rgba(var(--button-bg-rgb), 0.48);
 }
 
-.selected {
-    box-shadow: inset 0 0 0 3px #fff, 0 0 0 2px currentColor;
+.selected,
+.selected:focus-visible,
+.selected:focus-within {
+    box-shadow: inset 0 0 0 1px rgba(var(--center-channel-color-rgb), 0.16), 0 0 0 2px rgb(var(--center-channel-bg-rgb)), 0 0 0 4px rgb(var(--button-bg-rgb));
+}
+
+.custom {
+    display: inline-block;
+    margin-left: 6px;
+    background: conic-gradient(#d24b4e, #ffbc1f, #3db887, #00a3b4, #1c58d9, #7c4dda, #e0448f, #d24b4e);
+}
+
+.colorInput {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
 }

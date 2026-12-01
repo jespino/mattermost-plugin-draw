@@ -3,154 +3,135 @@ import PropTypes from 'prop-types';
 
 import styles from './paint.css';
 
-export default class ReactPaint extends Component {
+const PAPER_COLOR = '#ffffff';
+
+// Drawing surface. Strokes are drawn with pointer events so mouse, touch and
+// stylus input all behave the same way.
+export default class Paint extends Component {
     static propTypes = {
-        className: PropTypes.string,
-        brushCol: PropTypes.string,
-        lineWidth: PropTypes.number,
-        onDraw: PropTypes.func,
-        initialWidth: PropTypes.number,
-        initialHeight: PropTypes.number,
-    };
-    static defaultProps = {
-        className: 'react-paint',
-        brushCol: '#ff6347',
-        onDraw: () => null,
+        width: PropTypes.number.isRequired,
+        height: PropTypes.number.isRequired,
+        color: PropTypes.string.isRequired,
+        lineWidth: PropTypes.number.isRequired,
+
+        // Called after every completed stroke or image import.
+        onDraw: PropTypes.func.isRequired,
     };
 
-    constructor(...props) {
-        super(...props);
+    canvas = React.createRef();
+    drawing = false;
+    lastPoint = null;
 
-        this.state = {
-            mouseDown: false,
-            mouseLoc: [0, 0],
-            width: this.props.initialWidth,
-            height: this.props.initialHeight,
-        };
-        this.canvas = React.createRef();
-    }
-
-    getContext = () => {
-        const {brushCol, lineWidth} = this.props;
-
+    getContext() {
         const context = this.canvas.current.getContext('2d');
-        context.lineWidth = lineWidth;
-        context.strokeStyle = brushCol;
+        context.lineWidth = this.props.lineWidth;
+        context.strokeStyle = this.props.color;
         context.lineJoin = 'round';
         context.lineCap = 'round';
         return context;
-    };
-
-    getBB = () => this.canvas.current.getBoundingClientRect();
-
-    setImage(image) {
-        this.setState({width: image.width, height: image.height});
-        const context = this.getContext();
-        context.drawImage(image, 0, 0);
-        this.onDraw();
     }
 
-    mouseDown = (e) => {
-        const context = this.getContext();
-        if (!this.state.mouseDown) {
-            this.setState({mouseDown: true});
-            context.beginPath();
-        }
-
-        this.setState({
-            mouseLoc: [e.pageX || e.touches[0].pageX, e.pageY || e.touches[0].pageY],
-        });
-
-        const bb = this.getBB();
-        context.moveTo(
-            (e.pageX || e.touches[0].pageX) - bb.left,
-            (e.pageY || e.touches[0].pageY) - bb.top,
-        );
-    };
-
-    mouseUp = () => {
-        this.setState({mouseDown: false});
-        const context = this.getContext();
-        context.closePath();
-    };
-
-    mouseMove = (e) => {
-        if (this.state.mouseDown) {
-            // prevent IOS scroll when drawing
-            if (e.touches) {
-                e.preventDefault();
-            }
-
-            const bb = this.getBB();
-            if (
-                (e.pageX || e.touches[0].pageX) > bb.left &&
-                (e.pageY || e.touches[0].pageY) < (bb.top + this.canvas.current.height)
-            ) {
-                const context = this.getContext();
-                context.lineTo(
-                    ((e.pageX || e.touches[0].pageX) - bb.left),
-                    ((e.pageY || e.touches[0].pageY) - bb.top),
-                );
-
-                context.stroke();
-            }
-        }
-    };
-
-    restoreImageHistory(image) {
-        const context = this.getContext();
-        this.setState({width: image.width, height: image.height});
-        if (image.img === null) {
-            context.clearRect(0, 0, image.width, image.height);
-        } else {
-            context.putImageData(image.img, 0, 0);
-        }
-        return this.canvas.current.toDataURL();
+    getPoint(e) {
+        const canvas = this.canvas.current;
+        const bb = canvas.getBoundingClientRect();
+        const scaleX = bb.width ? canvas.width / bb.width : 1;
+        const scaleY = bb.height ? canvas.height / bb.height : 1;
+        return [(e.clientX - bb.left) * scaleX, (e.clientY - bb.top) * scaleY];
     }
 
-    onDraw = () => {
+    strokeTo(point) {
         const context = this.getContext();
+        const [fromX, fromY] = this.lastPoint;
+        context.beginPath();
+        context.moveTo(fromX, fromY);
+        context.lineTo(point[0], point[1]);
+        context.stroke();
+        this.lastPoint = point;
+    }
 
-        this.props.onDraw(
-            this.canvas.current.toDataURL(),
-            {
-                img: context.getImageData(0, 0, this.state.width, this.state.height),
-                width: this.state.width,
-                height: this.state.height,
-            },
-        );
+    handlePointerDown = (e) => {
+        if (e.button !== 0) {
+            return;
+        }
+        e.preventDefault();
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+        this.drawing = true;
+        this.lastPoint = this.getPoint(e);
+
+        // A single tap leaves a dot.
+        this.strokeTo(this.lastPoint);
     };
+
+    handlePointerMove = (e) => {
+        if (!this.drawing) {
+            return;
+        }
+        e.preventDefault();
+        this.strokeTo(this.getPoint(e));
+    };
+
+    handlePointerUp = () => {
+        if (!this.drawing) {
+            return;
+        }
+        this.drawing = false;
+        this.lastPoint = null;
+        this.props.onDraw();
+    };
+
+    getSnapshot() {
+        const {width, height} = this.props;
+        return this.canvas.current.getContext('2d').getImageData(0, 0, width, height);
+    }
+
+    restore(snapshot) {
+        const context = this.canvas.current.getContext('2d');
+        context.clearRect(0, 0, this.props.width, this.props.height);
+        if (snapshot) {
+            context.putImageData(snapshot, 0, 0);
+        }
+    }
+
+    // Draws an image scaled down (never up) to fit the canvas, centered.
+    drawImage(image) {
+        const {width, height} = this.props;
+        const scale = Math.min(1, width / image.width, height / image.height);
+        const drawWidth = image.width * scale;
+        const drawHeight = image.height * scale;
+        const context = this.canvas.current.getContext('2d');
+        context.drawImage(image, (width - drawWidth) / 2, (height - drawHeight) / 2, drawWidth, drawHeight);
+        this.props.onDraw();
+    }
+
+    // Exports the drawing as a PNG on a white background, matching what the user sees.
+    toBlob() {
+        const {width, height} = this.props;
+        const output = document.createElement('canvas');
+        output.width = width;
+        output.height = height;
+        const context = output.getContext('2d');
+        context.fillStyle = PAPER_COLOR;
+        context.fillRect(0, 0, width, height);
+        context.drawImage(this.canvas.current, 0, 0);
+        return new Promise((resolve) => output.toBlob(resolve, 'image/png'));
+    }
 
     render() {
-        const {className} = this.props;
+        const {width, height} = this.props;
 
         return (
-            <div className={className}>
-                <canvas
-                    ref={this.canvas}
-                    className={`${className}__canvas ` + styles.canvas}
-
-                    width={this.state.width}
-                    height={this.state.height}
-
-                    onClick={this.onDraw}
-
-                    style={{
-                        width: this.state.width,
-                        height: this.state.height,
-                        cursor: 'crosshair',
-                    }}
-
-                    onMouseDown={this.mouseDown}
-                    onTouchStart={this.mouseDown}
-
-                    onMouseUp={this.mouseUp}
-                    onTouchEnd={this.mouseUp}
-
-                    onMouseMove={this.mouseMove}
-                    onTouchMove={this.mouseMove}
-                />
-            </div>
+            <canvas
+                ref={this.canvas}
+                className={styles.canvas}
+                width={width}
+                height={height}
+                style={{width, height, backgroundColor: PAPER_COLOR}}
+                aria-label='Drawing canvas'
+                onPointerDown={this.handlePointerDown}
+                onPointerMove={this.handlePointerMove}
+                onPointerUp={this.handlePointerUp}
+                onPointerCancel={this.handlePointerUp}
+            />
         );
     }
 }
