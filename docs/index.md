@@ -1,5 +1,4 @@
 ---
-title: User Guide
 ---
 
 # Draw plugin user guide
